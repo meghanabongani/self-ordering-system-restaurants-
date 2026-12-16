@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Self Ordering System</title>
+  <style>
+    body {
+      font-family: Arial;
+      background: #f5f5f5;
+    }
+    h1 {
+      text-align: center;
+    }
+    .menu {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .item {
+      background: white;
+      margin: 10px;
+      padding: 10px;
+      border-radius: 10px;
+      width: 200px;
+      text-align: center;
+      box-shadow: 0 0 10px #ccc;
+    }
+/* Menu images */
+.menu img {
+  width: 100%;
+  height: 120px;
+  border-radius: 10px;
+}
+
+/* QR image */
+#qr-image {
+  width: 200px;
+  height: 200px;
+}
+        button {
+      background: green;
+      color: white;
+      padding: 8px;
+      border: none;
+      cursor: pointer;
+      border-radius: 5px;
+      margin-top: 5px;
+    }
+    #cart {
+      position: fixed;
+      right: 10px;
+      top: 10px;
+      background: white;
+      padding: 15px;
+      width: 260px;
+      border-radius: 10px;
+      box-shadow: 0 0 10px #ccc;
+    }
+    #order-options, #qr-section, #success-screen {
+      display: none;
+      text-align: center;
+      margin-top: 40px;
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>🍽️ Restaurant Menu</h1>
+
+<!-- TABLE SELECTION -->
+<div id="table-selection" style="text-align:center; margin:20px;">
+  <label for="table-no"><b>Select Table No:</b></label>
+  <select id="table-number">
+    <option value="">--Select Table--</option>
+    <option value="1">Table 1</option>
+    <option value="2">Table 2</option>
+    <option value="3">Table 3</option>
+    <option value="4">Table 4</option>
+    <option value="5">Table 5</option>
+  </select>
+</div>
+
+<!-- MENU -->
+<div class="menu" id="menu"></div>
+<div class="menu" id="menu"></div>
+
+<!-- CART -->
+<div id="cart">
+  <h3>Cart 🛒</h3>
+  <ul id="cart-items"></ul>
+  <p id="total">Total: ₹0</p>
+  <button onclick="showOrderOptions()">Place Order</button>
+</div>
+
+<!-- ORDER OPTIONS -->
+<div id="order-options">
+  <h2>Select Payment Method</h2>
+
+  <button onclick="offlineOrder()">Offline (Pay at Counter)</button>
+  <button onclick="onlineOrder()">Online Payment</button>
+
+  <br><br>
+  <button onclick="goBackToCart()" style="background: gray;">
+    ⬅ Back to Cart
+  </button>
+</div>
+<!-- QR PAYMENT -->
+<div id="qr-section">
+  <h2>Scan & Pay 💳</h2>
+
+  <img id="qr-image">
+  <p id="qr-amount"></p>
+
+  <p><b>If QR not working, pay using:</b></p>
+  <p>📱 Mobile Number: <span id="pay-number">9390934112</span></p>
+  <p>🆔 UPI ID: <span id="pay-upi">9390934112-3@axl</span></p>
+
+  <button onclick="copyUPI()" style="background: blue;">
+    📋 Copy UPI ID
+  </button>
+
+  <p style="color: green;">
+    Use any UPI app to send payment manually
+  </p>
+
+  <p>Enter UTR:</p>
+  <input type="text" id="utr">
+
+  <button onclick="submitOrder()">Submit Order ✅</button>
+
+  <br><br>
+  <button onclick="goBackToOptions()" style="background: gray;">
+    ⬅ Back
+  </button>
+</div>
+<!-- SUCCESS -->
+<div id="success-screen">
+  <h2>✅ Order Placed Successfully!</h2>
+  <p>Thank you for your order 🍽️</p>
+  <button onclick="goHome()">Back to Menu</button>
+</div>
+
+<script>
+
+// MENU DATA WITH IMAGES
+let menuData = [
+  {id:1, name:"Chicken Biryani", price:220, img:"images/chicken-biryani.jpg"},
+  {id:2, name:"Mutton Biryani", price:300, img:"images/Mutton-Biryani.jpg"},
+  {id:3, name:"Veg Fried Rice", price:150, img:"images/veg-fried-rice-recipe.jpg"},
+  {id:4, name:"Paneer Butter Masala", price:180, img:"images/Paneer-Butter-Masala.jpg"},
+  {id:5, name:"Chicken Curry", price:200, img:"images/chicken-curry.jpg"},
+  {id:6, name:"Veg Burger", price:120, img:"images/veg-burger.jpg"},
+  {id:7, name:"Chicken Burger", price:150, img:"images/chicken-burger.jpg"},
+  {id:8, name:"Margherita Pizza", price:250, img:"images/pizza.webp"},
+  {id:9, name:"French Fries", price:100, img:"images/french-fries.webp"},
+  {id:10, name:"Coke", price:50, img:"images/coke.webp"},
+  {id:11, name:"Sprite", price:50, img:"images/sprite.jpg"},
+  {id:12, name:"Mango Juice", price:80, img:"images/mango.webp"},
+  {id:13, name:"Ice Cream", price:90, img:"images/ice.webp"},
+  {id:14, name:"Gulab Jamun", price:70, img:"images/gulab.webp"}
+];
+
+let cart = [];
+
+// LOAD MENU
+function loadMenu() {
+  let menuDiv = document.getElementById("menu");
+  menuDiv.innerHTML = "";
+
+  menuData.forEach(item => {
+    let div = document.createElement("div");
+    div.className = "item";
+
+    div.innerHTML = `
+      <img src="${item.img}" onerror="this.src='images/default.jpg'">
+      <h3>${item.name}</h3>
+      <p>₹${item.price}</p>
+      <button onclick="addToCart(${item.id})">Add to Cart</button>
+    `;
+
+    menuDiv.appendChild(div);
+  });
+}
+
+// ADD TO CART
+function addToCart(id) {
+  let item = menuData.find(i => i.id === id);
+  cart.push(item);
+  displayCart();
+}
+
+// DISPLAY CART
+function displayCart() {
+  let cartList = document.getElementById("cart-items");
+  cartList.innerHTML = "";
+
+  let total = 0;
+
+  cart.forEach((item, index) => {
+    let li = document.createElement("li");
+
+    li.innerHTML = `
+      ${item.name} - ₹${item.price}
+      <button onclick="removeItem(${index})" 
+      style="background:red; color:white; border:none; border-radius:5px; margin-left:10px;">
+      ❌
+      </button>
+    `;
+
+    cartList.appendChild(li);
+    total += item.price;
+  });
+
+  document.getElementById("total").textContent = "Total: ₹" + total;
+}
+// SHOW ORDER OPTIONS
+function showOrderOptions() {
+  if(cart.length === 0){
+    alert("Cart is empty!");
+    return;
+  }
+
+  document.querySelector(".menu").style.display = "none";
+  document.getElementById("cart").style.display = "none";
+  document.getElementById("order-options").style.display = "block";
+}
+
+// OFFLINE
+function offlineOrder() {
+    const tableNo = document.getElementById("table-number").value;
+
+    if (!tableNo) {
+        alert("Please select your table number!");
+        return;
+    }
+
+    if (cart.length === 0) {
+        alert("Cart is empty!");
+        return;
+    }
+
+    const total = cart.reduce((sum, item) => sum + item.price, 0);
+
+    fetch("http://localhost:3000/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            items: cart,
+            total: total,
+            utr: "OFFLINE",        // mark offline
+            table_no: tableNo,      // ✅ table number included
+            payment_method: "offline"
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        alert("Order placed (Cash) ✅");
+        cart = [];
+        goBackToCart(); // go back to menu/cart
+    })
+    .catch(err => {
+        console.log("Offline order error:", err);
+        alert("Error placing order ❌");
+    });
+}
+// ONLINE
+function onlineOrder() {
+  let total = cart.reduce((sum, item) => sum + item.price, 0);
+
+  let upiId = "9390934112-3@axl"; // change this
+  let name = "Restaurant";
+
+  let upiLink = `upi://pay?pa=${upiId}&pn=${name}&am=${total}&cu=INR`;
+
+  let qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiLink)}`;
+
+  document.getElementById("qr-image").src = qrUrl;
+  document.getElementById("qr-amount").textContent = "Total Amount: ₹" + total;
+
+  document.getElementById("order-options").style.display = "none";
+  document.getElementById("qr-section").style.display = "block";
+}
+
+// SUCCESS
+function showSuccess() {
+  document.getElementById("qr-section").style.display = "none";
+  document.getElementById("order-options").style.display = "none";
+  document.getElementById("success-screen").style.display = "block";
+  cart = [];
+}  
+function submitOrder() {
+    const utr = document.getElementById("utr").value;
+    const tableNo = document.getElementById("table-number").value;
+
+    if (!tableNo) {
+        alert("Please select your table number!");
+        return;
+    }
+
+    if (!utr || utr.length < 6) {
+        alert("Please enter valid UTR number");
+        return;
+    }
+
+    if (cart.length === 0) {
+        alert("Cart is empty!");
+        return;
+    }
+
+    const total = cart.reduce((sum, item) => sum + item.price, 0);
+
+    fetch("http://localhost:3000/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            items: cart,
+            total: total,
+            utr: utr,
+            table_no: tableNo,       // ✅ table number included
+            payment_method: "online"
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        alert("Order sent for verification ✅");
+        cart = [];
+        showSuccess();
+    })
+    .catch(err => {
+        console.log(err);
+        alert("Error placing order ❌");
+    });
+}
+function removeItem(index) {
+  cart.splice(index, 1);   // remove item from cart
+  displayCart();           // update cart UI
+}
+
+// BACK
+function goHome() {
+  document.querySelector(".menu").style.display = "flex";
+  document.getElementById("cart").style.display = "block";
+  document.getElementById("success-screen").style.display = "none";
+  displayCart();
+}
+
+function goBackToCart() {
+  document.querySelector(".menu").style.display = "flex";
+  document.getElementById("cart").style.display = "block";
+
+  document.getElementById("order-options").style.display = "none";
+  document.getElementById("qr-section").style.display = "none";
+  document.getElementById("success-screen").style.display = "none";
+}
+
+function goBackToOptions() {
+  document.getElementById("qr-section").style.display = "none";
+  document.getElementById("order-options").style.display = "block";
+}
+
+// INIT
+loadMenu();
+
+</script>
+
+</body>
+</html>
